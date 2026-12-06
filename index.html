@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -146,20 +147,6 @@
           </div>
         </div>
 
-        <!-- FIRMA -->
-        <div class="border-t pt-3 space-y-2">
-          <div class="flex justify-between items-center">
-            <label class="text-xs font-bold text-slate-600 uppercase">Firma del Cliente</label>
-            <button type="button" onclick="limpiarFirma()" class="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded border border-red-200">
-              Borrar Firma
-            </button>
-          </div>
-          <div class="border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden">
-            <canvas id="padFirma" class="w-full h-36 block"></canvas>
-          </div>
-          <p class="text-[11px] text-slate-400">Que el cliente firme dentro del recuadro con el dedo.</p>
-        </div>
-
         <!-- VENTA Y CUOTAS -->
         <div class="border-t pt-3 space-y-3">
           <h3 class="text-xs font-bold text-slate-600 uppercase">Venta y Plan de Cuotas</h3>
@@ -209,6 +196,34 @@
               <p id="previewCuota" class="text-base font-extrabold text-emerald-700">$0</p>
             </div>
           </div>
+        </div>
+
+        <!-- CONTRATO ENCIMA DE LA FIRMA -->
+        <div class="border-t pt-3 space-y-2">
+          <h3 class="text-xs font-bold text-slate-600 uppercase">Contrato / Constancia de Compra en Cuotas</h3>
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-slate-800 leading-relaxed space-y-1.5">
+            <p class="font-bold text-amber-950 uppercase text-[11px]">Reserva de Propiedad hasta Cancelaci&oacute;n Total</p>
+            <p>
+              Por medio de la presente constancia, el cliente declara recibir de conformidad el art&iacute;culo detallado y acepta que el vendedor conserva la titularidad y propiedad exclusiva del bien hasta tanto se abone la totalidad del monto pactado y todas las cuotas acordadas.
+            </p>
+            <p class="text-[11px] text-slate-600">
+              Mientras exista saldo pendiente, el cliente asume el cuidado responsable del bien en el domicilio declarado y no podr&aacute; venderlo, cederlo ni transferirlo a terceros sin cancelaci&oacute;n previa.
+            </p>
+          </div>
+        </div>
+
+        <!-- FIRMA -->
+        <div class="border-t pt-3 space-y-2">
+          <div class="flex justify-between items-center">
+            <label class="text-xs font-bold text-slate-600 uppercase">Firma del Cliente</label>
+            <button type="button" onclick="limpiarFirma()" class="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded border border-red-200">
+              Borrar Firma
+            </button>
+          </div>
+          <div class="border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden">
+            <canvas id="padFirma" class="w-full h-36 block"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">Que el cliente firme dentro del recuadro con el dedo.</p>
         </div>
 
         <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl shadow-md text-sm">
@@ -530,6 +545,7 @@
         fotoDni: fotoDniBase64,
         fotoCasa: fotoCasaBase64,
         firma: firmaData,
+        contratoAceptado: true,
         detalle: document.getElementById('detalle').value.trim(),
         montoTotal: total,
         entrega: entrega,
@@ -919,4 +935,3 @@
   </script>
 </body>
 </html>
-
