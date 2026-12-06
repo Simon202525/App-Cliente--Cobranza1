@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cartera y Ruta GPS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    #mapaGeneral { height: 390px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    #padFirma { touch-action: none; }
+    .pin-gota-cliente { background: transparent; border: none; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-24 font-sans">
+
+  <div id="bannerError" class="hidden bg-red-600 text-white text-xs p-2.5 font-mono"></div>
+
+  <!-- Encabezado -->
+  <header class="bg-slate-900 text-white p-4 shadow-md sticky top-0 z-30">
+    <div class="max-w-lg mx-auto flex justify-between items-center">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Cartera &amp; Ruta GPS</h1>
+        <p class="text-[11px] text-slate-400">Alta con DNI, foto, firma y cobros</p>
+      </div>
+      <div class="flex gap-1.5">
+        <button type="button" onclick="exportarDatos()" class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded border border-slate-600">
+          Backup
+        </button>
+        <label class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded border border-slate-600 cursor-pointer">
+          Abrir
+          <input type="file" accept=".json" onchange="importarDatos(event)" class="hidden">
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto p-3.5 space-y-4">
+
+    <!-- Resumen -->
+    <div class="grid grid-cols-3 gap-2">
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[10px] text-slate-500 uppercase font-bold">Clientes</p>
+        <p id="statClientes" class="text-lg font-extrabold text-slate-800 mt-0.5">0</p>
+      </div>
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[10px] text-slate-500 uppercase font-bold">Saldo Calle</p>
+        <p id="statSaldo" class="text-lg font-extrabold text-blue-700 mt-0.5">$0</p>
+      </div>
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[10px] text-slate-500 uppercase font-bold">Hoy / Venc.</p>
+        <p id="statHoy" class="text-lg font-extrabold text-emerald-600 mt-0.5">$0</p>
+      </div>
+    </div>
+
+    <!-- Navegaci&oacute;n -->
+    <div class="grid grid-cols-3 bg-slate-200 p-1 rounded-xl gap-1">
+      <button type="button" id="tabNuevo" onclick="cambiarVista('nuevo')" class="py-2 text-xs font-bold rounded-lg text-slate-600 transition">
+        Nuevo Cliente
+      </button>
+      <button type="button" id="tabAgenda" onclick="cambiarVista('agenda')" class="py-2 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition">
+        Cobranzas
+      </button>
+      <button type="button" id="tabMapa" onclick="cambiarVista('mapa')" class="py-2 text-xs font-bold rounded-lg text-slate-600 transition">
+        Mapa Ruta
+      </button>
+    </div>
+
+    <!-- VISTA 1: ALTA DE CLIENTE -->
+    <section id="vistaNuevo" class="hidden bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4">
+      <div class="border-b pb-2">
+        <h2 class="text-base font-bold text-slate-800">Alta de Cliente en Domicilio</h2>
+        <p class="text-xs text-slate-500">Carg&aacute; datos, GPS, fotos y firma en el acto.</p>
+      </div>
+
+      <form id="formCliente" onsubmit="guardarCliente(event)" class="space-y-4">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nombre y Apellido *</label>
+            <input type="text" id="nombre" required placeholder="Ej: Juan Carlos Sosa" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">DNI</label>
+              <input type="text" id="dni" placeholder="Ej: 32456789" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">WhatsApp</label>
+              <input type="tel" id="telefono" placeholder="Ej: 5493704000000" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Barrio / Zona</label>
+              <input type="text" id="zona" placeholder="Ej: Centro" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Direcci&oacute;n / Se&ntilde;a</label>
+              <input type="text" id="direccion" placeholder="Ej: Casa esquina reja verde" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+          </div>
+        </div>
+
+        <!-- GPS -->
+        <div class="bg-blue-50 p-3 rounded-xl border border-blue-200 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-blue-900 uppercase">Ubicaci&oacute;n GPS</span>
+            <button type="button" onclick="obtenerGPS()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow active:scale-95">
+              Marcar Casa Aqu&iacute;
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="lat" placeholder="Latitud" class="bg-white border border-blue-200 rounded p-2 text-xs font-mono">
+            <input type="text" id="lng" placeholder="Longitud" class="bg-white border border-blue-200 rounded p-2 text-xs font-mono">
+          </div>
+          <p id="estadoGPS" class="text-[11px] text-blue-700">Captur&aacute; el punto estando frente al domicilio para que aparezca en el mapa.</p>
+        </div>
+
+        <!-- FOTOS: DNI Y CASA -->
+        <div class="border-t pt-3 space-y-3">
+          <h3 class="text-xs font-bold text-slate-600 uppercase">Documentaci&oacute;n Fotogr&aacute;fica</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-2 text-center">
+              <p class="text-xs font-bold text-slate-700">Foto del DNI</p>
+              <label class="block bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold py-2 px-2 rounded-lg cursor-pointer">
+                Tomar / Subir
+                <input type="file" id="inputFotoDni" accept="image/*" capture="environment" onchange="procesarFoto(event, 'dni')" class="hidden">
+              </label>
+              <img id="previewDni" src="" alt="Vista previa DNI" class="hidden w-full h-24 object-cover rounded-lg border border-slate-300">
+              <button type="button" id="btnBorrarDni" onclick="limpiarFoto('dni')" class="hidden w-full text-[11px] text-red-600 font-bold">Quitar foto DNI</button>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-2 text-center">
+              <p class="text-xs font-bold text-slate-700">Foto de la Casa</p>
+              <label class="block bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold py-2 px-2 rounded-lg cursor-pointer">
+                Tomar / Subir
+                <input type="file" id="inputFotoCasa" accept="image/*" capture="environment" onchange="procesarFoto(event, 'casa')" class="hidden">
+              </label>
+              <img id="previewCasa" src="" alt="Vista previa Casa" class="hidden w-full h-24 object-cover rounded-lg border border-slate-300">
+              <button type="button" id="btnBorrarCasa" onclick="limpiarFoto('casa')" class="hidden w-full text-[11px] text-red-600 font-bold">Quitar foto Casa</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- FIRMA -->
+        <div class="border-t pt-3 space-y-2">
+          <div class="flex justify-between items-center">
+            <label class="text-xs font-bold text-slate-600 uppercase">Firma del Cliente</label>
+            <button type="button" onclick="limpiarFirma()" class="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded border border-red-200">
+              Borrar Firma
+            </button>
+          </div>
+          <div class="border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden">
+            <canvas id="padFirma" class="w-full h-36 block"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">Que el cliente firme dentro del recuadro con el dedo.</p>
+        </div>
+
+        <!-- VENTA Y CUOTAS -->
+        <div class="border-t pt-3 space-y-3">
+          <h3 class="text-xs font-bold text-slate-600 uppercase">Venta y Plan de Cuotas</h3>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Art&iacute;culo / Detalle *</label>
+            <input type="text" id="detalle" required placeholder="Ej: Juego comedor + Aparador" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Monto Total ($) *</label>
+              <input type="number" id="montoTotal" required min="1" step="any" oninput="calcularCuotaPreview()" placeholder="180000" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Entrega Inicial ($)</label>
+              <input type="number" id="entrega" min="0" step="any" value="0" oninput="calcularCuotaPreview()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Cuotas *</label>
+              <input type="number" id="cantCuotas" required min="1" max="100" value="4" oninput="calcularCuotaPreview()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Frecuencia *</label>
+              <select id="frecuencia" onchange="calcularCuotaPreview()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white">
+                <option value="semanal">Semanal</option>
+                <option value="quincenal">Quincenal</option>
+                <option value="mensual">Mensual</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">1er Cobro *</label>
+              <input type="date" id="fechaInicio" required class="w-full border border-slate-300 rounded-lg p-2 text-xs">
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-lg flex justify-between items-center">
+            <div>
+              <p class="text-[11px] text-emerald-800 uppercase font-bold">Saldo a Cobrar</p>
+              <p id="previewSaldo" class="text-base font-extrabold text-emerald-900">$0</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] text-emerald-800 uppercase font-bold">Valor Cuota</p>
+              <p id="previewCuota" class="text-base font-extrabold text-emerald-700">$0</p>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl shadow-md text-sm">
+          Guardar Cliente Completo
+        </button>
+      </form>
+    </section>
+
+    <!-- VISTA 2: COBRANZAS -->
+    <section id="vistaAgenda" class="space-y-3">
+      <div class="flex gap-2">
+        <input type="text" id="buscador" onkeyup="renderizarClientes()" placeholder="Buscar nombre, DNI o zona..."
+          class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+        <select id="filtroEstado" onchange="renderizarClientes()" class="bg-white border border-slate-300 rounded-lg px-2 py-2 text-xs font-bold">
+          <option value="todos">Todos</option>
+          <option value="hoy">Hoy / Atrasados</option>
+          <option value="pendientes">Con Saldo</option>
+          <option value="pagados">Saldados</option>
+        </select>
+      </div>
+
+      <div id="listaClientes" class="space-y-3"></div>
+    </section>
+
+    <!-- VISTA 3: MAPA GENERAL -->
+    <section id="vistaMapa" class="hidden space-y-3">
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 space-y-2">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Todos los Clientes con GPS</h2>
+            <p id="contadorMapa" class="text-[11px] text-slate-500">0 clientes en el mapa</p>
+          </div>
+          <button type="button" onclick="centrarEnMiUbicacion()" class="bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
+            Mi GPS
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-3 text-[11px] font-semibold">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Hoy / Atrasado</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Con Saldo</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span> Saldado</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> Mi GPS</span>
+        </div>
+        <div id="mapaGeneral"></div>
+        <p id="infoMapa" class="text-[11px] text-slate-500 text-center">Toc&aacute; un marcador para ver el saldo y abrir Google Maps.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL LEGAJO -->
+  <div id="modalLegajo" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 id="tituloLegajo" class="font-bold text-slate-900">Legajo del Cliente</h3>
+        <button type="button" onclick="cerrarLegajo()" class="text-slate-500 font-bold text-lg px-2">X</button>
+      </div>
+      <div id="contenidoLegajo" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function(msg, url, line) {
+      const b = document.getElementById('bannerError');
+      if (b) {
+        b.textContent = 'Error (' + line + '): ' + msg;
+        b.classList.remove('hidden');
+      }
+    };
+
+    let clientes = [];
+    try {
+      clientes = JSON.parse(localStorage.getItem('carteraClientesLegajo')) || [];
+    } catch (e) {
+      clientes = [];
+    }
+
+    let fotoDniBase64 = '';
+    let fotoCasaBase64 = '';
+    let hayFirma = false;
+    let mapa = null;
+    let grupoMarcadores = null;
+    let marcadorUsuario = null;
+
+    const fechaDefecto = new Date();
+    fechaDefecto.setDate(fechaDefecto.getDate() + 7);
+    const inputFechaInicio = document.getElementById('fechaInicio');
+    if (inputFechaInicio) {
+      inputFechaInicio.valueAsDate = fechaDefecto;
+    }
+
+    const canvas = document.getElementById('padFirma');
+    const ctx = canvas.getContext('2d');
+    let dibujando = false;
+
+    function ajustarCanvasFirma() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dataUrlActual = hayFirma ? canvas.toDataURL() : null;
+      canvas.width = Math.max(200, Math.floor(rect.width));
+      canvas.height = 144;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0f172a';
+      if (dataUrlActual) {
+        const img = new Image();
+        img.onload = function() {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        };
+        img.src = dataUrlActual;
+      }
+    }
+
+    function obtenerCoordsCanvas(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function iniciarTrazo(e) {
+      e.preventDefault();
+      dibujando = true;
+      hayFirma = true;
+      const pt = obtenerCoordsCanvas(e);
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+    }
+
+    function moverTrazo(e) {
+      if (!dibujando) return;
+      e.preventDefault();
+      const pt = obtenerCoordsCanvas(e);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+    }
+
+    function terminarTrazo() {
+      dibujando = false;
+    }
+
+    canvas.addEventListener('mousedown', iniciarTrazo);
+    canvas.addEventListener('mousemove', moverTrazo);
+    window.addEventListener('mouseup', terminarTrazo);
+    canvas.addEventListener('touchstart', iniciarTrazo, { passive: false });
+    canvas.addEventListener('touchmove', moverTrazo, { passive: false });
+    window.addEventListener('touchend', terminarTrazo);
+
+    function limpiarFirma() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hayFirma = false;
+    }
+
+    function procesarFoto(event, tipo) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxAncho = 800;
+          let ancho = img.width;
+          let alto = img.height;
+
+          if (ancho > maxAncho) {
+            alto = Math.round((alto * maxAncho) / ancho);
+            ancho = maxAncho;
+          }
+
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = ancho;
+          tempCanvas.height = alto;
+          const tempCtx = tempCanvas.getContext('2d');
+          tempCtx.drawImage(img, 0, 0, ancho, alto);
+
+          const comprimida = tempCanvas.toDataURL('image/jpeg', 0.72);
+
+          if (tipo === 'dni') {
+            fotoDniBase64 = comprimida;
+            document.getElementById('previewDni').src = comprimida;
+            document.getElementById('previewDni').classList.remove('hidden');
+            document.getElementById('btnBorrarDni').classList.remove('hidden');
+          } else {
+            fotoCasaBase64 = comprimida;
+            document.getElementById('previewCasa').src = comprimida;
+            document.getElementById('previewCasa').classList.remove('hidden');
+            document.getElementById('btnBorrarCasa').classList.remove('hidden');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function limpiarFoto(tipo) {
+      if (tipo === 'dni') {
+        fotoDniBase64 = '';
+        document.getElementById('inputFotoDni').value = '';
+        document.getElementById('previewDni').classList.add('hidden');
+        document.getElementById('btnBorrarDni').classList.add('hidden');
+      } else {
+        fotoCasaBase64 = '';
+        document.getElementById('inputFotoCasa').value = '';
+        document.getElementById('previewCasa').classList.add('hidden');
+        document.getElementById('btnBorrarCasa').classList.add('hidden');
+      }
+    }
+
+    function cambiarVista(vista) {
+      ['vistaNuevo', 'vistaAgenda', 'vistaMapa'].forEach(function(id) {
+        document.getElementById(id).classList.add('hidden');
+      });
+      ['tabNuevo', 'tabAgenda', 'tabMapa'].forEach(function(id) {
+        document.getElementById(id).className = 'py-2 text-xs font-bold rounded-lg text-slate-600 transition';
+      });
+
+      if (vista === 'nuevo') {
+        document.getElementById('vistaNuevo').classList.remove('hidden');
+        document.getElementById('tabNuevo').className = 'py-2 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition';
+        setTimeout(ajustarCanvasFirma, 120);
+      } else if (vista === 'agenda') {
+        document.getElementById('vistaAgenda').classList.remove('hidden');
+        document.getElementById('tabAgenda').className = 'py-2 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition';
+        renderizarClientes();
+      } else if (vista === 'mapa') {
+        document.getElementById('vistaMapa').classList.remove('hidden');
+        document.getElementById('tabMapa').className = 'py-2 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition';
+        setTimeout(inicializarMapa, 150);
+      }
+    }
+
+    function obtenerGPS() {
+      const estado = document.getElementById('estadoGPS');
+      if (!navigator.geolocation) {
+        estado.textContent = 'Tu navegador no soporta GPS.';
+        return;
+      }
+      estado.textContent = 'Buscando ubicaci\u00f3n GPS...';
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          document.getElementById('lat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('lng').value = pos.coords.longitude.toFixed(6);
+          estado.textContent = 'Ubicaci\u00f3n lista (Precisi\u00f3n: ' + Math.round(pos.coords.accuracy) + 'm)';
+        },
+        function() {
+          estado.textContent = 'No se pudo tomar el GPS. Revis\u00e1 permisos de ubicaci\u00f3n.';
+        },
+        { enableHighAccuracy: true, timeout: 12000 }
+      );
+    }
+
+    function calcularCuotaPreview() {
+      const total = parseFloat(document.getElementById('montoTotal').value) || 0;
+      const entrega = parseFloat(document.getElementById('entrega').value) || 0;
+      const cuotas = parseInt(document.getElementById('cantCuotas').value, 10) || 1;
+      const saldo = Math.max(0, total - entrega);
+      const valorCuota = saldo / cuotas;
+
+      document.getElementById('previewSaldo').textContent = formatearMoneda(saldo);
+      document.getElementById('previewCuota').textContent = formatearMoneda(valorCuota);
+    }
+
+    function generarCronograma(fechaInicioStr, cantCuotas, frecuencia, valorCuota) {
+      const cronograma = [];
+      const partes = fechaInicioStr.split('-').map(Number);
+      const anio = partes[0];
+      const mes = partes[1];
+      const dia = partes[2];
+      const fechaBase = new Date(anio, mes - 1, dia);
+
+      for (let i = 1; i <= cantCuotas; i++) {
+        const fechaCuota = new Date(fechaBase);
+        if (i > 1) {
+          if (frecuencia === 'semanal') fechaCuota.setDate(fechaBase.getDate() + (7 * (i - 1)));
+          if (frecuencia === 'quincenal') fechaCuota.setDate(fechaBase.getDate() + (15 * (i - 1)));
+          if (frecuencia === 'mensual') fechaCuota.setMonth(fechaBase.getMonth() + (i - 1));
+        }
+
+        const yyyy = fechaCuota.getFullYear();
+        const mm = String(fechaCuota.getMonth() + 1).padStart(2, '0');
+        const dd = String(fechaCuota.getDate()).padStart(2, '0');
+
+        cronograma.push({
+          numero: i,
+          fecha: yyyy + '-' + mm + '-' + dd,
+          monto: valorCuota,
+          pagado: 0,
+          completada: false,
+          fechaPagoReal: null
+        });
+      }
+      return cronograma;
+    }
+
+    function guardarCliente(e) {
+      e.preventDefault();
+      const total = parseFloat(document.getElementById('montoTotal').value);
+      const entrega = parseFloat(document.getElementById('entrega').value) || 0;
+      const cantCuotas = parseInt(document.getElementById('cantCuotas').value, 10);
+      const frecuencia = document.getElementById('frecuencia').value;
+      const fechaInicio = document.getElementById('fechaInicio').value;
+      const saldoInicial = Math.max(0, total - entrega);
+      const valorCuota = saldoInicial / cantCuotas;
+      const firmaData = hayFirma ? canvas.toDataURL('image/png') : '';
+
+      const nuevoCliente = {
+        id: Date.now(),
+        fechaAlta: obtenerHoyStr(),
+        nombre: document.getElementById('nombre').value.trim(),
+        dni: document.getElementById('dni').value.trim(),
+        telefono: document.getElementById('telefono').value.trim(),
+        zona: document.getElementById('zona').value.trim(),
+        direccion: document.getElementById('direccion').value.trim(),
+        lat: document.getElementById('lat').value.trim(),
+        lng: document.getElementById('lng').value.trim(),
+        fotoDni: fotoDniBase64,
+        fotoCasa: fotoCasaBase64,
+        firma: firmaData,
+        detalle: document.getElementById('detalle').value.trim(),
+        montoTotal: total,
+        entrega: entrega,
+        frecuencia: frecuencia,
+        cuotas: generarCronograma(fechaInicio, cantCuotas, frecuencia, valorCuota)
+      };
+
+      clientes.push(nuevoCliente);
+      try {
+        guardarEnStorage();
+      } catch (err) {
+        alert('Memoria llena por fotos pesadas. Hac\u00e9 Backup o borr\u00e1 clientes antiguos.');
+        return;
+      }
+
+      document.getElementById('formCliente').reset();
+      document.getElementById('fechaInicio').valueAsDate = fechaDefecto;
+      limpiarFoto('dni');
+      limpiarFoto('casa');
+      limpiarFirma();
+      calcularCuotaPreview();
+      actualizarMarcadoresMapa();
+      alert('Cliente guardado correctamente.');
+      cambiarVista('agenda');
+    }
+
+    function abrirLegajo(clienteId) {
+      const c = clientes.find(function(item) { return item.id === clienteId; });
+      if (!c) return;
+
+      document.getElementById('tituloLegajo').textContent = c.nombre + (c.dni ? ' (DNI ' + c.dni + ')' : '');
+      document.getElementById('contenidoLegajo').innerHTML =
+        '<p class="text-slate-600"><strong>Alta:</strong> ' + formatearFecha(c.fechaAlta) + ' &bull; <strong>Art&iacute;culo:</strong> ' + c.detalle + '</p>' +
+        '<p class="text-slate-600"><strong>Domicilio:</strong> ' + (c.direccion || '-') + ' (' + (c.zona || '-') + ')</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<div class="border rounded-lg p-2 bg-slate-50 text-center">' +
+            '<p class="font-bold mb-1">DNI</p>' +
+            (c.fotoDni ? '<img src="' + c.fotoDni + '" class="w-full h-32 object-cover rounded">' : '<span class="text-slate-400">Sin foto DNI</span>') +
+          '</div>' +
+          '<div class="border rounded-lg p-2 bg-slate-50 text-center">' +
+            '<p class="font-bold mb-1">Casa</p>' +
+            (c.fotoCasa ? '<img src="' + c.fotoCasa + '" class="w-full h-32 object-cover rounded">' : '<span class="text-slate-400">Sin foto Casa</span>') +
+          '</div>' +
+        '</div>' +
+        '<div class="border rounded-lg p-2 bg-slate-50 text-center">' +
+          '<p class="font-bold mb-1">Firma del Cliente</p>' +
+          (c.firma ? '<img src="' + c.firma + '" class="max-h-28 mx-auto bg-white rounded border">' : '<span class="text-slate-400">Sin firma registrada</span>') +
+        '</div>';
+      document.getElementById('modalLegajo').classList.remove('hidden');
+    }
+
+    function cerrarLegajo() {
+      document.getElementById('modalLegajo').classList.add('hidden');
+    }
+
+    function registrarPago(clienteId) {
+      const cliente = clientes.find(function(c) { return c.id === clienteId; });
+      if (!cliente) return;
+      const pendientes = cliente.cuotas.filter(function(q) { return !q.completada; });
+      if (pendientes.length === 0) return;
+
+      const proxima = pendientes[0];
+      const restanteCuota = proxima.monto - (proxima.pagado || 0);
+
+      const entrada = prompt(
+        'Cliente: ' + cliente.nombre + '\nCuota #' + proxima.numero + ' - Restante: ' + formatearMoneda(restanteCuota) + '\n\nIngres\u00e1 el monto cobrado:',
+        Math.round(restanteCuota)
+      );
+
+      if (entrada === null) return;
+      let montoPagado = parseFloat(entrada);
+      if (isNaN(montoPagado) || montoPagado <= 0) return;
+
+      const hoy = obtenerHoyStr();
+      for (let i = 0; i < pendientes.length; i++) {
+        const q = pendientes[i];
+        if (montoPagado <= 0) break;
+        const falta = q.monto - (q.pagado || 0);
+        if (montoPagado >= falta - 0.5) {
+          q.pagado = q.monto;
+          q.completada = true;
+          q.fechaPagoReal = hoy;
+          montoPagado -= falta;
+        } else {
+          q.pagado = (q.pagado || 0) + montoPagado;
+          q.fechaPagoReal = hoy;
+          montoPagado = 0;
+        }
+      }
+
+      guardarEnStorage();
+      renderizarClientes();
+      actualizarMarcadoresMapa();
+    }
+
+    function toggleDetalleCuotas(id) {
+      const el = document.getElementById('detalle-' + id);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function eliminarCliente(clienteId) {
+      if (confirm('\u00bfBorrar este cliente y su legajo?')) {
+        clientes = clientes.filter(function(c) { return c.id !== clienteId; });
+        guardarEnStorage();
+        renderizarClientes();
+        actualizarMarcadoresMapa();
+      }
+    }
+
+    function guardarEnStorage() {
+      localStorage.setItem('carteraClientesLegajo', JSON.stringify(clientes));
+    }
+
+    function formatearMoneda(valor) {
+      return '$' + Math.round(valor || 0).toLocaleString('es-AR');
+    }
+
+    function formatearFecha(fechaStr) {
+      if (!fechaStr) return '';
+      const partes = fechaStr.split('-');
+      return partes[2] + '/' + partes[1] + '/' + partes[0];
+    }
+
+    function obtenerHoyStr() {
+      const hoy = new Date();
+      const y = hoy.getFullYear();
+      const m = String(hoy.getMonth() + 1).padStart(2, '0');
+      const d = String(hoy.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+
+    function calcularResumenCliente(c) {
+      const hoyStr = obtenerHoyStr();
+      const pendientes = c.cuotas.filter(function(q) { return !q.completada; });
+      const saldoCliente = pendientes.reduce(function(acc, q) {
+        return acc + (q.monto - (q.pagado || 0));
+      }, 0);
+      const proximaCuota = pendientes.length > 0 ? pendientes[0] : null;
+      const esHoyOVencido = Boolean(proximaCuota && proximaCuota.fecha <= hoyStr);
+      return { pendientes: pendientes, saldoCliente: saldoCliente, proximaCuota: proximaCuota, esHoyOVencido: esHoyOVencido };
+    }
+
+    function armarTextoWhatsApp(c, res) {
+      if (res.proximaCuota) {
+        const montoProx = res.proximaCuota.monto - (res.proximaCuota.pagado || 0);
+        const texto = 'Hola ' + c.nombre + ', recordatorio por ' + c.detalle +
+          ': Cuota #' + res.proximaCuota.numero + ' (' + formatearFecha(res.proximaCuota.fecha) + '): ' +
+          formatearMoneda(montoProx) + '. Saldo restante: ' + formatearMoneda(res.saldoCliente);
+        return 'https://wa.me/' + c.telefono.replace(/\D/g, '') + '?text=' + encodeURIComponent(texto);
+      }
+      const textoSaldado = 'Hola ' + c.nombre + ', tu cuenta por ' + c.detalle + ' ya est\u00e1 saldada.';
+      return 'https://wa.me/' + c.telefono.replace(/\D/g, '') + '?text=' + encodeURIComponent(textoSaldado);
+    }
+
+    function renderizarClientes() {
+      const contenedor = document.getElementById('listaClientes');
+      const textoBusqueda = (document.getElementById('buscador').value || '').toLowerCase();
+      const filtro = document.getElementById('filtroEstado').value;
+      const hoyStr = obtenerHoyStr();
+
+      let saldoGlobal = 0;
+      let cobrarHoyGlobal = 0;
+
+      const procesados = clientes.map(function(c) {
+        const res = calcularResumenCliente(c);
+        saldoGlobal += res.saldoCliente;
+        if (res.esHoyOVencido && res.proximaCuota) {
+          cobrarHoyGlobal += (res.proximaCuota.monto - (res.proximaCuota.pagado || 0));
+        }
+        return Object.assign({}, c, res);
+      });
+
+      document.getElementById('statClientes').textContent = clientes.length;
+      document.getElementById('statSaldo').textContent = formatearMoneda(saldoGlobal);
+      document.getElementById('statHoy').textContent = formatearMoneda(cobrarHoyGlobal);
+
+      procesados.sort(function(a, b) {
+        if (!a.proximaCuota) return 1;
+        if (!b.proximaCuota) return -1;
+        return a.proximaCuota.fecha.localeCompare(b.proximaCuota.fecha);
+      });
+
+      const filtrados = procesados.filter(function(c) {
+        const coincide = (c.nombre || '').toLowerCase().includes(textoBusqueda) ||
+                         (c.dni || '').toLowerCase().includes(textoBusqueda) ||
+                         (c.zona || '').toLowerCase().includes(textoBusqueda);
+        if (!coincide) return false;
+        if (filtro === 'hoy') return c.esHoyOVencido;
+        if (filtro === 'pendientes') return c.saldoCliente > 0;
+        if (filtro === 'pagados') return c.saldoCliente <= 0;
+        return true;
+      });
+
+      if (filtrados.length === 0) {
+        contenedor.innerHTML = '<div class="bg-white p-6 rounded-xl text-center text-slate-400 text-sm border border-slate-200">No hay clientes cargados en este filtro. Toc&aacute; "Nuevo Cliente" para agregar uno.</div>';
+        return;
+      }
+
+      contenedor.innerHTML = filtrados.map(function(c) {
+        const pagadasCount = c.cuotas.filter(function(q) { return q.completada; }).length;
+        const tieneGPS = Boolean(c.lat && c.lng);
+        const mapsUrl = tieneGPS
+          ? 'https://www.google.com/maps/search/?api=1&query=' + c.lat + ',' + c.lng
+          : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((c.direccion || '') + ' ' + (c.zona || ''));
+
+        let badgeEstado = '';
+        if (c.saldoCliente <= 0) {
+          badgeEstado = '<span class="bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">SALDADO</span>';
+        } else if (c.proximaCuota.fecha < hoyStr) {
+          badgeEstado = '<span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">ATRASADO (' + formatearFecha(c.proximaCuota.fecha) + ')</span>';
+        } else if (c.proximaCuota.fecha === hoyStr) {
+          badgeEstado = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">HOY</span>';
+        } else {
+          badgeEstado = '<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">' + formatearFecha(c.proximaCuota.fecha) + '</span>';
+        }
+
+        const filasCuotas = c.cuotas.map(function(q) {
+          return '<div class="flex justify-between py-1 border-b border-slate-100 text-[11px] ' + (q.completada ? 'text-emerald-700 line-through opacity-75' : 'text-slate-700') + '">' +
+            '<span>Cuota #' + q.numero + ' (' + formatearFecha(q.fecha) + ')</span>' +
+            '<span class="font-bold">' + formatearMoneda(q.monto) + (q.completada ? ' OK' : '') + '</span>' +
+          '</div>';
+        }).join('');
+
+        const btnWsp = c.telefono
+          ? '<a href="' + armarTextoWhatsApp(c, c) + '" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-lg text-center">Wsp</a>'
+          : '<div class="bg-slate-100 text-slate-400 text-xs py-2 rounded-lg text-center">Sin Tel</div>';
+
+        const btnAccion = c.proximaCuota
+          ? '<button type="button" onclick="registrarPago(' + c.id + ')" class="col-span-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold py-2 px-2 rounded-lg">Cobrar (' + formatearMoneda(c.proximaCuota.monto - (c.proximaCuota.pagado || 0)) + ')</button>'
+          : '<button type="button" onclick="eliminarCliente(' + c.id + ')" class="col-span-2 bg-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg">Archivar</button>';
+
+        return '<div class="bg-white p-3.5 rounded-xl shadow-sm border ' + (c.esHoyOVencido ? 'border-amber-400' : 'border-slate-200') + ' space-y-2.5">' +
+          '<div class="flex justify-between items-start gap-2">' +
+            '<div>' +
+              '<h3 class="font-bold text-base text-slate-900 leading-tight">' + c.nombre + '</h3>' +
+              '<p class="text-xs text-slate-500 mt-0.5">' + (c.dni ? 'DNI ' + c.dni + ' &bull; ' : '') + (c.zona || '') + '</p>' +
+              '<p class="text-xs text-slate-500">' + (c.direccion || 'Sin direcci\u00f3n') + '</p>' +
+              '<p class="text-xs text-slate-700 font-medium mt-0.5">' + c.detalle + '</p>' +
+            '</div>' +
+            '<div class="text-right shrink-0">' +
+              badgeEstado +
+              '<p class="text-[11px] text-slate-500 mt-1">Saldo:</p>' +
+              '<p class="font-extrabold text-slate-900 text-sm">' + formatearMoneda(c.saldoCliente) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="bg-slate-50 px-3 py-2 rounded-lg border border-slate-100 flex justify-between items-center text-xs">' +
+            '<span>Cuotas: <strong>' + pagadasCount + '/' + c.cuotas.length + '</strong> (' + c.frecuencia + ')</span>' +
+            '<div class="flex gap-3">' +
+              '<button type="button" onclick="abrirLegajo(' + c.id + ')" class="text-indigo-700 font-bold underline">DNI / Foto / Firma</button>' +
+              '<button type="button" onclick="toggleDetalleCuotas(' + c.id + ')" class="text-blue-600 font-bold underline">Fechas</button>' +
+            '</div>' +
+          '</div>' +
+          '<div id="detalle-' + c.id + '" class="hidden bg-slate-50 p-2.5 rounded-lg border border-slate-200">' + filasCuotas + '</div>' +
+          '<div class="grid grid-cols-4 gap-1.5 pt-1">' +
+            '<a href="' + mapsUrl + '" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 rounded-lg text-center">GPS</a>' +
+            btnWsp +
+            btnAccion +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function inicializarMapa() {
+      if (typeof L === 'undefined') {
+        document.getElementById('infoMapa').textContent = 'No carg\u00f3 la librer\u00eda del mapa (revis\u00e1 conexi\u00f3n a internet).';
+        return;
+      }
+      if (!mapa) {
+        mapa = L.map('mapaGeneral').setView([-26.1849, -58.1731], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapa);
+        grupoMarcadores = L.layerGroup().addTo(mapa);
+      }
+      mapa.invalidateSize();
+      actualizarMarcadoresMapa();
+    }
+
+    function actualizarMarcadoresMapa() {
+      const contadorEl = document.getElementById('contadorMapa');
+      if (!grupoMarcadores) return;
+      grupoMarcadores.clearLayers();
+      const bounds = [];
+      let totalConGPS = 0;
+
+      clientes.forEach(function(c) {
+        if (!c.lat || !c.lng) return;
+        const lat = parseFloat(c.lat);
+        const lng = parseFloat(c.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        totalConGPS += 1;
+        const res = calcularResumenCliente(c);
+
+        let color = '#2563eb';
+        let estadoTexto = 'Con saldo';
+        if (res.saldoCliente <= 0) {
+          color = '#64748b';
+          estadoTexto = 'Saldado';
+        } else if (res.esHoyOVencido) {
+          color = '#dc2626';
+          estadoTexto = 'Hoy / Atrasado';
+        }
+
+        const gotitaSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,0.42));">' +
+            '<path d="M15 1 C7.2 1 1 7.2 1 15 C1 25.8 15 39 15 39 C15 39 29 25.8 29 15 C29 7.2 22.8 1 15 1 Z" fill="' + color + '" stroke="#ffffff" stroke-width="2.2"/>' +
+            '<circle cx="15" cy="14.5" r="5" fill="#ffffff"/>' +
+          '</svg>';
+
+        const icono = L.divIcon({
+          className: 'pin-gota-cliente',
+          html: gotitaSvg,
+          iconSize: [30, 40],
+          iconAnchor: [15, 40],
+          popupAnchor: [0, -36]
+        });
+
+        const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+        const popupHtml = '<div style="font-family:sans-serif; min-width:160px;">' +
+          '<strong>' + c.nombre + '</strong><br>' +
+          '<span style="font-size:11px; color:#475569;">' + (c.direccion || c.zona || '') + '</span><br>' +
+          '<span style="font-size:11px; font-weight:bold; color:' + color + ';">' + estadoTexto + ' &bull; Saldo: ' + formatearMoneda(res.saldoCliente) + '</span><br>' +
+          '<a href="' + mapsUrl + '" target="_blank" style="display:inline-block; margin-top:6px; background:#4f46e5; color:white; padding:4px 8px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:bold;">Ir con Google Maps</a>' +
+        '</div>';
+
+        L.marker([lat, lng], { icon: icono }).bindPopup(popupHtml).addTo(grupoMarcadores);
+        bounds.push([lat, lng]);
+      });
+
+      if (contadorEl) {
+        contadorEl.textContent = totalConGPS + ' de ' + clientes.length + ' clientes con GPS en el mapa';
+      }
+
+      if (bounds.length > 0 && mapa) {
+        mapa.fitBounds(bounds, { padding: [30, 30] });
+      }
+    }
+
+    function centrarEnMiUbicacion() {
+      if (!navigator.geolocation || !mapa) return;
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        const latitude = pos.coords.latitude;
+        const longitude = pos.coords.longitude;
+        if (marcadorUsuario) mapa.removeLayer(marcadorUsuario);
+        const iconoYo = L.divIcon({
+          html: '<div style="background:#059669; width:16px; height:16px; border-radius:50%; border:3px solid white;"></div>',
+          iconSize: [16, 16]
+        });
+        marcadorUsuario = L.marker([latitude, longitude], { icon: iconoYo }).addTo(mapa).bindPopup('Est\u00e1s aqu\u00ed').openPopup();
+        mapa.setView([latitude, longitude], 15);
+      });
+    }
+
+    function exportarDatos() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(clientes));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute('href', dataStr);
+      dlAnchor.setAttribute('download', 'cartera_legajo_' + obtenerHoyStr() + '.json');
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+    }
+
+    function importarDatos(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const importados = JSON.parse(e.target.result);
+          if (Array.isArray(importados)) {
+            clientes = importados;
+            guardarEnStorage();
+            renderizarClientes();
+            actualizarMarcadoresMapa();
+            alert('Datos restaurados.');
+          }
+        } catch (err) {
+          alert('Archivo inv\u00e1lido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    renderizarClientes();
+  </script>
+</body>
+</html>
+
